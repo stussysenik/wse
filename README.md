@@ -212,15 +212,30 @@ Every component is vanilla CSS + custom properties. No Tailwind. No component li
 - WGSL compute shaders (GPU-accelerated color extraction, replacing CPU K-means)
 - Generative art backgrounds (shader-based, unique per artwork)
 
+## Philosophy: Rails to Ship, Phoenix to Scale
+
+Rails is the fastest path from idea to revenue. The IPO track record is unmatched — Shopify, GitHub, Airbnb, Coinbase, GitLab all shipped on Rails first and optimized later. Nobody ever IPO'd by picking the perfect stack. They IPO'd by shipping.
+
+```
+Day 1:     Rails — move fast, build fast, make money
+Day 1000:  Rails + Phoenix — add real-time where Rails can't go
+Day 10000: Optimize hot paths if needed (Rust, Go, whatever)
+```
+
+Rails covers 90% of what a product needs — CRUD, admin, payments, auth, background jobs, file uploads. Phoenix covers the 10% Rails genuinely struggles with — tens of thousands of persistent WebSocket connections, real-time state machines, fault-tolerant auction engines.
+
+Don't choose. Use both. One Postgres, clear ownership, each doing what it's best at.
+
 ## Lessons from Breakdex
 
 Building breakdex across Tauri, Flutter, and Phoenix taught us:
 
 1. **Pick the frontend for the job.** Svelte for content platforms (real DOM, SEO, custom CSS). Flutter for native tools (CoreML, camera, video editing). Don't force one into the other's job.
 2. **Rails + Phoenix > picking one.** Rails is joy for CRUD/admin/payments. Phoenix is power for real-time. Together they cover everything. One Postgres, clear ownership.
-3. **JSDoc > TypeScript at our scale.** Type safety without build complexity. The `@ts-check` pragma gives us everything we need.
-4. **Shaders are the visual moat.** CSS handles layout. GLSL handles the "how did they do that." Every other art platform uses the same CSS — nobody else is running custom fragment shaders.
-5. **Ship one thing.** Don't build five platforms. Build one and deploy it everywhere via Vite (web) + Tauri (desktop/mobile).
+3. **Rails when you need to make money.** If Breakdex ever needs subscriptions or payments, reach for Rails — `pay` gem, Stripe, `devise`, done. Phoenix stays as the sync/real-time engine.
+4. **JSDoc > TypeScript at our scale.** Type safety without build complexity. The `@ts-check` pragma gives us everything we need.
+5. **Shaders are the visual moat.** CSS handles layout. GLSL handles the "how did they do that." Every other art platform uses the same CSS — nobody else is running custom fragment shaders.
+6. **Ship one thing.** Don't build five platforms. Build one and deploy it everywhere via Vite (web) + Tauri (desktop/mobile).
 
 ## Development
 
