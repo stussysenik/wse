@@ -8,83 +8,136 @@ Centralized platform for **Wholesome Era Crew** — a Brooklyn-based art collect
 
 | Repo | What | Stack | Status |
 |------|------|-------|--------|
-| **[wse](https://github.com/stussysenik/wse)** | Centralized platform (this repo) | Svelte 5 + Phoenix + Tauri | Starting |
+| **[wse](https://github.com/stussysenik/wse)** | Centralized platform (this repo) | Svelte + Rails + Phoenix + Tauri | Starting |
 | [wholesome-era-crew](https://github.com/stussysenik/wholesome-era-crew) | Original WSE app | Svelte 5 + Phoenix + Tauri | Working (17 pages, full API) |
-| [auction-template](https://github.com/stussysenik/auction-template) | White-label auction platform | React + Rails + Phoenix | Working (MVP, real-time bidding) |
+| [auction-template](https://github.com/stussysenik/auction-template) | White-label auction platform | Rails 8 + Phoenix + React | Working (MVP, real-time bidding) |
 | [wse.world](https://www.wse.world) | Live website | External | Live |
-| [breakdex-flutter](https://github.com/stussysenik/breakdex-flutter) | Breakdance trainer (separate product) | Flutter + Dart | Active |
+| [breakdex-flutter](https://github.com/stussysenik/breakdex-flutter) | Breakdance trainer (separate product) | Flutter + Dart + GLSL | Active |
 | [breakdex-tauri](https://github.com/stussysenik/breakdex-tauri) | Breakdex Tauri experiment | Svelte 5 + Phoenix | Archived |
 
-## The Stack Decision
+## The Stack — Creative Engineering Platform
 
-### Evaluated Options
+Every language does one job. No redundancy, no overlap.
 
-Through building breakdex (Tauri vs Flutter) and WSE (Svelte vs React), we tested multiple stacks side by side. Here's what we learned:
+| Language | What it does | Where |
+|----------|-------------|-------|
+| **JavaScript + JSDoc** | UI logic, DOM interaction, Svelte components | WSE frontend |
+| **CSS + custom properties** | Layout, typography, design tokens, animation | WSE frontend |
+| **GLSL** | WebGL shaders — grain, blur, glow, generative art, per-artwork ambient effects | WSE + Breakdex |
+| **WGSL** | WebGPU compute — next-gen shaders, parallel processing (color extraction on GPU) | Future |
+| **Ruby** | Rails admin, Stripe payments, CRUD, rapid prototyping | WSE backend |
+| **Elixir** | Phoenix real-time, auction engine, WebSockets, GenServer state machines | WSE backend |
+| **Rust** | Tauri native commands, WASM modules, performance-critical processing | WSE desktop/mobile |
+| **Dart** | Flutter UI, state management, platform channel orchestration | Breakdex |
+| **Swift** | iOS native plugins — CoreML, Vision, AVFoundation, ARKit | Breakdex (via Flutter) |
+| **Kotlin** | Android native plugins — ML Kit, CameraX | Breakdex (via Flutter) |
+| **SQL** | Postgres queries, Ecto schemas, ActiveRecord models | Both |
 
-| Stack | Strengths | Weaknesses | Verdict for WSE |
-|-------|-----------|------------|-----------------|
-| **Svelte 5 + vanilla JS + JSDoc** | Tiny bundles, zero build complexity for types, real DOM, SEO-friendly, our design language | No native mobile APIs | **Winner for web + desktop** |
-| React + TypeScript | Large ecosystem, good for complex state | Verbose, build complexity, TypeScript adds noise without value at our scale | Replaced by Svelte |
-| Flutter + Dart | Best native APIs, one codebase for all mobile | Separate language (Dart), weak web (canvas blob), overkill for content sites | Only for breakdex (needs CoreML/AVFoundation) |
-| Rails | Fast CRUD scaffolding | Redundant when Phoenix covers REST + real-time + admin | Replaced by Phoenix |
+### Two Products, Shared Philosophy
 
-### Why Svelte + vanilla JS + JSDoc Is the Moat
+```
+WSE WRLD (content platform)          Breakdex (native training tool)
+├── Svelte 5 + JS + JSDoc            ├── Flutter + Dart
+├── CSS + GLSL shaders               ├── Skia/Impeller + GLSL shaders
+├── Rails (admin) + Phoenix (RT)     ├── Phoenix API
+├── Tauri (desktop/mobile)           ├── Native iOS/Android
+└── Postgres                         └── SQLite + Postgres + Google Drive
+```
 
-- **No TypeScript.** JSDoc + `@ts-check` gives type safety in the editor without a build step, config files, or language complexity. For our codebase size, TypeScript adds friction, not value.
-- **No framework bloat.** Svelte compiles to vanilla JS. No virtual DOM diffing, no runtime library. The browser runs our code, not a framework's code.
-- **Real DOM.** Unlike Flutter web (canvas) or React (virtual DOM reconciliation), Svelte outputs real HTML elements. SEO works. Accessibility works. Browser DevTools work. Right-click works.
-- **Custom design engineering.** We control every pixel with vanilla CSS + custom properties. No Tailwind utility soup, no component library defaults to override. The design IS the code.
-- **Portable knowledge.** Vanilla JS + CSS + HTML is the web platform itself. It doesn't go out of style. Frameworks come and go; the platform stays.
-
-### Why Phoenix/Elixir for Everything Backend
-
-- **One backend, not two.** auction-template uses Rails + Phoenix. That's two servers, two languages, two ORMs for one product. Phoenix does everything Rails does (REST, CRUD, admin) PLUS real-time (WebSockets, Channels, GenServer).
-- **The auction engine is already Phoenix.** GenServer state machines, per-auction processes, crash recovery, rate limiting — this is what Erlang/OTP was built for. 100K+ concurrent bidders on commodity hardware.
-- **SQLite for dev, Postgres for prod.** Same Ecto schemas, same migrations. Portable local dev, robust production.
-- **LiveView for admin.** No separate admin SPA. Server-rendered admin panels that share the same Ecto schemas as the API.
-
-### Why Tauri for Desktop/Mobile
-
-- **Same Svelte code.** The web frontend IS the desktop app. Tauri wraps it in a native window with access to filesystem, notifications, and system APIs.
-- **Tiny binaries.** ~8MB vs Electron's ~150MB.
-- **Mobile support.** Tauri 2 targets iOS and Android (maturing).
+Different frontends because different requirements. Same backend philosophy (Phoenix). Same design engineering approach (own every pixel, no framework defaults).
 
 ## Architecture
 
 ```
-┌────────────────────────────────────────────────────────────┐
-│                        WSE WRLD                            │
-│                                                            │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │  Svelte 5 + vanilla JS + JSDoc (one frontend)       │  │
-│  │                                                      │  │
-│  │  Site     Market    Auction    Events    Admin       │  │
-│  │  pages    catalog   real-time  timeline  CRUD        │  │
-│  │           + merch   bidding    + shows               │  │
-│  └──────────┬───────────────────────────────┬───────────┘  │
-│             │                               │              │
-│        Vite build                     Tauri wrap           │
-│        (web deploy)              (desktop + mobile)        │
-│             │                               │              │
-│  ┌──────────▼───────────────────────────────▼───────────┐  │
-│  │  Phoenix/Elixir API                                  │  │
-│  │                                                      │  │
-│  │  REST endpoints    WebSocket Channels    LiveView    │  │
-│  │  (products, artists,  (auction bidding,   (admin     │  │
-│  │   events, sync)       live drops)         dashboard) │  │
-│  │                                                      │  │
-│  │  Stripe Connect ─── GenServer auction engine         │  │
-│  │  (payments)          (state machine, anti-snipe,     │  │
-│  │                       drop queues, rate limiting)    │  │
-│  └──────────────────────────┬───────────────────────────┘  │
-│                             │                              │
-│  ┌──────────────────────────▼───────────────────────────┐  │
-│  │  PostgreSQL (prod) / SQLite (dev)                    │  │
-│  │  products, artists, events, shows, galleries,        │  │
-│  │  auctions, bids, users, payments                     │  │
-│  └──────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                         WSE WRLD                             │
+│                                                              │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │  Svelte 5 + vanilla JS + JSDoc                        │  │
+│  │                                                        │  │
+│  │  CSS ── layout, typography, design tokens (95%)        │  │
+│  │  SVG ── icons, graphics, data visualization            │  │
+│  │  Canvas ── custom drawing, image manipulation          │  │
+│  │  GLSL ── GPU shaders (grain, glow, generative art)    │  │
+│  │                                                        │  │
+│  │  Site    Market    Auction    Events    Admin           │  │
+│  └────────┬──────────────────────────────┬────────────────┘  │
+│           │                              │                   │
+│      Vite (web)                    Tauri (desktop/mobile)    │
+│                                         │                    │
+│                                    Rust (native perf,        │
+│                                     WASM, custom commands)   │
+│           │                              │                   │
+│  ┌────────▼──────────────────────────────▼────────────────┐  │
+│  │                    BACKEND                             │  │
+│  │                                                        │  │
+│  │  Rails 8 ─── the "office"                             │  │
+│  │  ├── Admin dashboard                                   │  │
+│  │  ├── Product/Artist/Event CRUD                        │  │
+│  │  ├── Stripe Connect payments                          │  │
+│  │  ├── Magic link auth                                  │  │
+│  │  └── K-means++ color extraction                       │  │
+│  │                                                        │  │
+│  │  Phoenix ─── the "arena"                              │  │
+│  │  ├── GenServer auction engine (state machine)         │  │
+│  │  ├── WebSocket channels (real-time bidding)           │  │
+│  │  ├── Live drops (FIFO queue, anti-snipe)              │  │
+│  │  ├── Rate limiting                                    │  │
+│  │  └── REST API for Svelte frontend                     │  │
+│  │                                                        │  │
+│  │  Shared: PostgreSQL ── one database, clear ownership  │  │
+│  │  Rails writes: users, artists, products, payments     │  │
+│  │  Phoenix writes: auctions, bids, watchers, events     │  │
+│  └────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────┘
 ```
+
+### Why Rails + Phoenix (Not One or the Other)
+
+Rails and Phoenix do different things well. Use both:
+
+| | Rails 8 | Phoenix |
+|---|---|---|
+| **Role** | The "office" — admin, CRUD, payments | The "arena" — real-time, auctions, live events |
+| **Strength** | Convention over configuration, rapid scaffolding, Stripe ecosystem | Fault tolerance, 100K+ concurrent connections, GenServer |
+| **Joy** | `rails generate scaffold` and ship | "Let it crash" — processes recover automatically |
+| **Data** | Writes users, artists, products, payments | Writes auctions, bids, watchers, live events |
+
+They share one Postgres database. Rails manages the catalog, Phoenix runs the auction. No duplication — clear ownership boundaries.
+
+## The Rendering Stack
+
+WSE doesn't just use CSS. It layers four rendering technologies:
+
+```
+GPU Shaders (GLSL)    → per-pixel effects, grain, glow, generative     (the signature)
+Canvas 2D             → custom drawing, color palettes, particles       (the wow)
+SVG                   → icons, illustrations, data viz, animations      (the graphics)
+CSS                   → layout, typography, color, spacing, responsive  (the structure)
+```
+
+### How They Work Together in a Component
+
+```svelte
+<div class="product-hero" style="--artwork-color: {palette[0]}">
+  <!-- GLSL: ambient glow shader from artwork's dominant color -->
+  <canvas bind:this={glCanvas} class="ambient-bg"></canvas>
+  
+  <!-- CSS: layout and typography -->
+  <h1 class="product-title">{product.name}</h1>
+  
+  <!-- SVG: custom price badge -->
+  <svg class="price-tag">
+    <path d="..." fill="var(--accent)" />
+    <text>${product.price}</text>
+  </svg>
+  
+  <!-- Canvas 2D: color palette strip from K-means extraction -->
+  <canvas bind:this={paletteCanvas}></canvas>
+</div>
+```
+
+CSS does 95% of the work. Shaders are the 5% that make WSE look like nothing else on the internet.
 
 ## What Gets Merged Here
 
@@ -96,22 +149,22 @@ Through building breakdex (Tauri vs Flutter) and WSE (Svelte vs React), we teste
 - Components (Nav, Footer, ProductCard, ArtistCard, Gallery, Marquee, Timeline, FaqItem)
 - Offline-first data layer with static fallback
 
-### From auction-template (Phoenix engine only)
-- **Phoenix GenServer auction engine** — state machine, anti-snipe, drop queues, rate limiting, crash recovery
+### From auction-template
+- **Rails 8 backend** — admin dashboard, Stripe Connect, magic link auth, CRUD, color extraction
+- **Phoenix auction engine** — GenServer state machine, anti-snipe, drop queues, rate limiting, crash recovery
 - **Ecto schemas** — auctions, bids, watchers, events
 - **WebSocket channel handlers** — real-time bidding
-- **Stripe Connect integration** — multi-party payouts
-- **K-means++ color extraction** — per-artwork palette generation (port from Ruby to Elixir)
+- **White-label theming** — CSS token swap for per-collective branding
 
-### NOT merged (dropped)
-- Rails backend (replaced by Phoenix)
-- React frontend (replaced by Svelte)
-- TypeScript (replaced by JSDoc)
-- Storybook (replaced by visual testing in-browser)
+### Rebuilt in Svelte (replacing React + TypeScript)
+- Auction room UI → Svelte component with Phoenix channel
+- Gallery views → Svelte with CSS transitions
+- Admin views → Rails admin stays, or migrate to Phoenix LiveView
+- All TypeScript → JSDoc + `@ts-check`
 
 ## Design System
 
-The WSE design language is custom, not a framework:
+Custom. Not a framework.
 
 ```css
 /* Core palette */
@@ -127,7 +180,7 @@ The WSE design language is custom, not a framework:
 --mono: 'Space Mono', monospace;             /* accents */
 ```
 
-Every component is vanilla CSS. No Tailwind. No component libraries. The design IS the engineering.
+Every component is vanilla CSS + custom properties. No Tailwind. No component libraries. White-label ready — swap one CSS file to rebrand the entire platform for a different collective.
 
 ## Platform Features
 
@@ -147,38 +200,41 @@ Every component is vanilla CSS. No Tailwind. No component libraries. The design 
 - Anti-snipe countdown extension
 - Stripe Connect payments (artists keep 100% minus Stripe's 2.9%)
 - Magic link authentication (passwordless)
-- Per-artwork color palette extraction
+- Per-artwork color palette extraction (K-means++ in CIELAB)
 - White-label theming (CSS tokens swap the entire brand)
+- GLSL ambient backgrounds (per-artwork GPU-rendered glow)
 
 ### Future
 - Artist dashboard (manage own auctions, view sales)
 - Merch drops with inventory queue system
 - Event ticketing
 - Mobile push notifications (Tauri)
-- Analytics dashboard
+- WGSL compute shaders (GPU-accelerated color extraction, replacing CPU K-means)
+- Generative art backgrounds (shader-based, unique per artwork)
 
 ## Lessons from Breakdex
 
 Building breakdex across Tauri, Flutter, and Phoenix taught us:
 
-1. **One codebase beats two.** Maintaining Tauri + Flutter doubled the work. WSE consolidates on Svelte + Phoenix.
-2. **Phoenix replaces Rails.** REST + real-time + admin in one Elixir app. No need for a separate Ruby service.
-3. **Google Drive for user media.** If WSE needs user-uploaded content (artist portfolios), Google Drive API (`drive.file` scope) costs $0 and users own their data.
-4. **JSDoc > TypeScript for our scale.** Type safety without build complexity.
+1. **Pick the frontend for the job.** Svelte for content platforms (real DOM, SEO, custom CSS). Flutter for native tools (CoreML, camera, video editing). Don't force one into the other's job.
+2. **Rails + Phoenix > picking one.** Rails is joy for CRUD/admin/payments. Phoenix is power for real-time. Together they cover everything. One Postgres, clear ownership.
+3. **JSDoc > TypeScript at our scale.** Type safety without build complexity. The `@ts-check` pragma gives us everything we need.
+4. **Shaders are the visual moat.** CSS handles layout. GLSL handles the "how did they do that." Every other art platform uses the same CSS — nobody else is running custom fragment shaders.
 5. **Ship one thing.** Don't build five platforms. Build one and deploy it everywhere via Vite (web) + Tauri (desktop/mobile).
 
 ## Development
 
 ```bash
-# Clone
 git clone https://github.com/stussysenik/wse.git
 cd wse
 
 # Structure (planned)
 wse/
-├── web/          # Svelte 5 + vanilla JS + JSDoc
-├── api/          # Phoenix/Elixir
+├── web/          # Svelte 5 + vanilla JS + JSDoc + GLSL shaders
+├── rails/        # Rails 8 (admin, payments, CRUD)
+├── phoenix/      # Phoenix (real-time, auctions, API)
 ├── desktop/      # Tauri config (wraps web/)
+├── shaders/      # GLSL/WGSL shader library (shared)
 └── docs/         # Specs, vision, roadmap
 ```
 
